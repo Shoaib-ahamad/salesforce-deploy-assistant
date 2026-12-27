@@ -1,0 +1,30 @@
+services:
+  - type: web
+    name: salesforce-deploy-assistant
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: PORT
+        value: "10000"
+      - key: CORS_ORIGINS
+        value: "*"
+      - key: SFDA_REPORTS_DIR
+        value: /app/reports
+      - key: SFDA_MAX_UPLOAD_MB
+        value: "25"
+      # Optional: configure in Render Dashboard (never commit real secrets!)
+      - key: SF_LOGIN_URL
+        value: https://login.salesforce.com
+      - key: SF_API_VERSION
+        value: v60.0
+      - key: SF_AUTH_FLOW
+        value: client_credentials
+      - key: SF_CLIENT_ID
+        sync: false
+      - key: SF_CLIENT_SECRET
+        sync: false
+      - key: GITHUB_TOKEN
+        sync: false

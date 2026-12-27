@@ -1,0 +1,17 @@
+.venv/
+venv/
+.git/
+.github/
+.pytest_cache/
+.sf/
+.vscode/
+__pycache__/
+*.py[cod]
+*.log
+.env
+*.key
+*.pem
+reports/
+!tests/fixtures/
+README.md
+LICENSE

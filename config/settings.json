@@ -1,0 +1,86 @@
+{
+  "salesforce": {
+    "api_version": "v60.0",
+    "default_auth_flow": "client_credentials",
+    "timeout_seconds": 30,
+    "max_retries": 3,
+    "test_poll_interval_seconds": 5,
+    "test_poll_timeout_seconds": 300,
+    "deploy_poll_interval_seconds": 5,
+    "deploy_poll_timeout_seconds": 600
+  },
+  "scoring": {
+    "weights": {
+      "metadata": 25,
+      "apex": 25,
+      "tests": 40,
+      "api_health": 10
+    },
+    "thresholds": {
+      "ready_min": 85,
+      "warning_min": 65,
+      "min_code_coverage": 75,
+      "max_cyclomatic_complexity": 10
+    },
+    "penalties": {
+      "critical": 20,
+      "warning": 7,
+      "info": 1
+    },
+    "hard_blockers": {
+      "block_on_malformed_xml": true,
+      "block_on_missing_dependency": true,
+      "block_on_test_failure": true,
+      "block_on_low_coverage": true,
+      "block_on_api_failure": true,
+      "block_on_critical_apex_rules": ["APEX001", "APEX002"]
+    }
+  },
+  "apex_rules": {
+    "APEX001": {
+      "name": "SOQL Inside Loop",
+      "severity": "CRITICAL",
+      "enabled": true
+    },
+    "APEX002": {
+      "name": "DML Inside Loop",
+      "severity": "CRITICAL",
+      "enabled": true
+    },
+    "APEX003": {
+      "name": "Hardcoded Salesforce ID",
+      "severity": "WARNING",
+      "enabled": true
+    },
+    "APEX004": {
+      "name": "High Cyclomatic Complexity",
+      "severity": "WARNING",
+      "enabled": true
+    },
+    "APEX005": {
+      "name": "Missing Sharing Declaration",
+      "severity": "WARNING",
+      "enabled": true
+    },
+    "APEX006": {
+      "name": "Missing Test Class",
+      "severity": "WARNING",
+      "enabled": true
+    },
+    "APEX007": {
+      "name": "Empty Catch Block",
+      "severity": "WARNING",
+      "enabled": true
+    },
+    "APEX008": {
+      "name": "Business Logic in Trigger",
+      "severity": "INFO",
+      "enabled": true
+    }
+  },
+  "reports": {
+    "default_output_dir": "reports",
+    "default_formats": ["json", "html", "csv"],
+    "history_file": "reports/history.json"
+  }
+}

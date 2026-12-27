@@ -1,0 +1,915 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Salesforce Deployment Assistant — Pre-Deployment Quality Gate</title>
+  <style>
+    :root {
+      --bg: #090d16;
+      --bg-glow: radial-gradient(circle at 18% 0%, rgba(99, 102, 241, 0.14), transparent 42%),
+                 radial-gradient(circle at 82% 10%, rgba(16, 185, 129, 0.08), transparent 36%);
+      --surface: #111827;
+      --surface-2: #0d1320;
+      --surface-hover: #172033;
+      --border: #1f2937;
+      --border-strong: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --dim: #64748b;
+      --accent: #6366f1;
+      --accent-hover: #4f46e5;
+      --ready: #10b981;
+      --warning: #f59e0b;
+      --blocked: #ef4444;
+      --info: #38bdf8;
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: var(--bg);
+      background-image: var(--bg-glow);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.5;
+    }
+    a { color: #a5b4fc; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    code, pre {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.82rem;
+    }
+    .container { max-width: 1220px; margin: 0 auto; padding: 24px 20px 64px; }
+
+    /* Header */
+    .topbar {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 16px; padding-bottom: 20px; margin-bottom: 26px; border-bottom: 1px solid var(--border);
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-icon {
+      width: 40px; height: 40px; border-radius: 10px;
+      background: linear-gradient(135deg, #6366f1, #0ea5e9);
+      display: grid; place-items: center; font-weight: 800; font-size: 0.95rem;
+      box-shadow: 0 8px 20px rgba(99, 102, 241, 0.28);
+    }
+    .brand h1 { margin: 0; font-size: 1.25rem; letter-spacing: -0.02em; }
+    .brand p { margin: 2px 0 0; font-size: 0.82rem; color: var(--muted); }
+    .topbar-actions { display: flex; align-items: center; gap: 10px; }
+    .status-pill {
+      display: inline-flex; align-items: center; gap: 7px; font-size: 0.78rem;
+      color: #a7f3d0; background: rgba(16,185,129,0.12); border: 1px solid rgba(16,185,129,0.3);
+      padding: 5px 12px; border-radius: 999px;
+    }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ready); }
+    .ghost-link {
+      font-size: 0.82rem; color: var(--text); border: 1px solid var(--border-strong);
+      background: var(--surface); padding: 6px 12px; border-radius: 8px;
+    }
+    .ghost-link:hover { background: var(--surface-hover); text-decoration: none; }
+
+    /* Stats row */
+    .stats-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 14px; margin-bottom: 24px;
+    }
+    .stat-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 16px 18px;
+    }
+    .stat-label { font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+    .stat-value { font-size: 1.75rem; font-weight: 800; margin-top: 4px; letter-spacing: -0.02em; }
+    .c-ready { color: var(--ready); }
+    .c-warning { color: var(--warning); }
+    .c-blocked { color: var(--blocked); }
+
+    /* Card & Tabs */
+    .panel {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 22px; margin-bottom: 24px;
+    }
+    .tabs {
+      display: inline-flex; flex-wrap: wrap; gap: 6px; padding: 4px;
+      background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: 10px; margin-bottom: 18px;
+    }
+    .tab-btn {
+      background: transparent; color: var(--muted); border: none;
+      padding: 8px 15px; border-radius: 7px; font-weight: 600; font-size: 0.86rem;
+      cursor: pointer; transition: all 0.15s ease;
+    }
+    .tab-btn:hover { color: var(--text); }
+    .tab-btn.active { background: var(--accent); color: #fff; box-shadow: 0 2px 10px rgba(99,102,241,0.35); }
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+
+    /* Forms */
+    .form-grid { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 12px; align-items: end; }
+    @media (max-width: 780px) { .form-grid { grid-template-columns: 1fr; } }
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    .field label { font-size: 0.8rem; color: var(--muted); font-weight: 500; }
+    input[type="text"], input[type="url"], input[type="password"], select {
+      background: var(--surface-2); color: var(--text); border: 1px solid var(--border-strong);
+      border-radius: 9px; padding: 10px 12px; font-size: 0.9rem; outline: none;
+      transition: border-color 0.15s ease;
+    }
+    input:focus, select:focus { border-color: var(--accent); }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      background: var(--accent); color: #fff; border: none; border-radius: 9px;
+      padding: 10px 18px; font-weight: 600; font-size: 0.9rem; cursor: pointer;
+      transition: background 0.15s ease, opacity 0.15s ease;
+    }
+    .btn:hover { background: var(--accent-hover); }
+    .btn:disabled { opacity: 0.55; cursor: wait; }
+    .btn-secondary {
+      background: var(--surface-2); color: var(--text);
+      border: 1px solid var(--border-strong);
+    }
+    .btn-secondary:hover { background: var(--surface-hover); text-decoration: none; }
+    .btn-emerald { background: #059669; }
+    .btn-emerald:hover { background: #047857; }
+    .btn-sm { padding: 7px 12px; font-size: 0.82rem; border-radius: 8px; }
+    .hint { font-size: 0.78rem; color: var(--dim); margin-top: 8px; }
+
+    /* Dropzone */
+    .dropzone {
+      border: 1.5px dashed var(--border-strong); border-radius: 12px;
+      padding: 28px 20px; text-align: center; background: var(--surface-2);
+      cursor: pointer; transition: all 0.15s ease;
+    }
+    .dropzone:hover, .dropzone.dragover {
+      border-color: var(--accent); background: rgba(99,102,241,0.08);
+    }
+    .dropzone-title { font-weight: 600; font-size: 0.96rem; }
+    .dropzone-sub { font-size: 0.82rem; color: var(--muted); margin-top: 4px; }
+
+    /* Demo card */
+    .demo-box {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 16px; background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: 12px; padding: 18px 20px;
+    }
+    .demo-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .chip {
+      font-size: 0.74rem; padding: 3px 9px; border-radius: 999px;
+      background: rgba(239,68,68,0.12); color: #fca5a5; border: 1px solid rgba(239,68,68,0.28);
+    }
+
+    /* Alert / Loading */
+    .alert {
+      margin-top: 14px; padding: 11px 14px; border-radius: 9px; font-size: 0.86rem; display: none;
+    }
+    .alert.show { display: flex; align-items: center; gap: 10px; }
+    .alert-error { background: rgba(239,68,68,0.12); border: 1px solid rgba(239,68,68,0.4); color: #fecaca; }
+    .alert-info { background: rgba(99,102,241,0.12); border: 1px solid rgba(99,102,241,0.35); color: #c7d2fe; }
+    .spinner {
+      width: 16px; height: 16px; border: 2px solid rgba(255,255,255,0.25);
+      border-top-color: #a5b4fc; border-radius: 50%; animation: spin 0.75s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Results Panel */
+    #results-section { display: none; }
+    #results-section.visible { display: block; }
+    .results-header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start;
+      gap: 16px; margin-bottom: 22px;
+    }
+    .results-meta { font-size: 0.84rem; color: var(--muted); margin-top: 4px; }
+    .download-group { display: flex; flex-wrap: wrap; gap: 8px; }
+    .score-layout {
+      display: grid; grid-template-columns: 260px 1fr; gap: 22px; align-items: center;
+      margin-bottom: 22px;
+    }
+    @media (max-width: 820px) { .score-layout { grid-template-columns: 1fr; } }
+
+    /* SVG Gauge */
+    .gauge-card {
+      background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: 14px; padding: 18px; text-align: center;
+    }
+    .gauge-wrap { position: relative; width: 170px; height: 170px; margin: 0 auto; }
+    .gauge-center {
+      position: absolute; inset: 0; display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+    }
+    .gauge-num { font-size: 2.35rem; font-weight: 800; line-height: 1; }
+    .gauge-sub { font-size: 0.76rem; color: var(--muted); margin-top: 4px; }
+    .verdict-badge {
+      display: inline-block; margin-top: 10px; padding: 4px 14px; border-radius: 999px;
+      font-size: 0.78rem; font-weight: 800; letter-spacing: 0.06em;
+    }
+    .v-READY { background: rgba(16,185,129,0.18); color: var(--ready); border: 1px solid rgba(16,185,129,0.45); }
+    .v-WARNING { background: rgba(245,158,11,0.18); color: var(--warning); border: 1px solid rgba(245,158,11,0.45); }
+    .v-BLOCKED { background: rgba(239,68,68,0.18); color: var(--blocked); border: 1px solid rgba(239,68,68,0.45); }
+
+    /* Category Bars */
+    .cat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; }
+    .cat-card {
+      background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: 12px; padding: 14px 16px;
+    }
+    .cat-top { display: flex; justify-content: space-between; align-items: baseline; }
+    .cat-name { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); font-weight: 600; }
+    .cat-score { font-size: 1.25rem; font-weight: 800; }
+    .bar-bg { background: #1e293b; border-radius: 999px; height: 8px; overflow: hidden; margin: 9px 0 6px; }
+    .bar-fill { height: 100%; border-radius: 999px; transition: width 0.45s ease; }
+    .cat-detail { font-size: 0.78rem; color: var(--dim); }
+
+    /* Blockers */
+    .blockers-box {
+      background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.35);
+      border-radius: 11px; padding: 14px 16px; margin-bottom: 20px;
+    }
+    .blockers-box h4 { margin: 0 0 8px; color: #fca5a5; font-size: 0.9rem; }
+    .blockers-box ul { margin: 0; padding-left: 18px; font-size: 0.84rem; color: #fecaca; }
+    .blockers-box li { margin: 3px 0; }
+
+    /* Filter Toolbar */
+    .toolbar {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 10px; margin-bottom: 12px;
+    }
+    .sev-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+    .pill-btn {
+      background: var(--surface-2); color: var(--muted); border: 1px solid var(--border-strong);
+      border-radius: 999px; padding: 5px 12px; font-size: 0.78rem; font-weight: 600; cursor: pointer;
+    }
+    .pill-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .toolbar-right { display: flex; flex-wrap: wrap; gap: 8px; }
+    .toolbar-right input, .toolbar-right select { padding: 6px 10px; font-size: 0.82rem; }
+    #filter-search { min-width: 230px; }
+
+    /* Tables */
+    .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 11px; }
+    table { width: 100%; border-collapse: collapse; background: var(--surface-2); min-width: 680px; }
+    th, td { text-align: left; padding: 11px 13px; border-bottom: 1px solid var(--border); font-size: 0.84rem; vertical-align: top; }
+    th { background: #0a101d; color: var(--muted); font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.05em; }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: rgba(255,255,255,0.015); }
+    .sev-badge { display: inline-block; padding: 2px 9px; border-radius: 6px; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.04em; }
+    .sev-HIGH { background: rgba(239,68,68,0.2); color: #fca5a5; }
+    .sev-MEDIUM { background: rgba(245,158,11,0.2); color: #fcd34d; }
+    .sev-LOW { background: rgba(56,189,248,0.2); color: #7dd3fc; }
+    .fix-text { color: #cbd5e1; font-size: 0.8rem; }
+    .sub-tabs { display: flex; gap: 8px; margin-bottom: 14px; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+    .sub-tab {
+      background: transparent; color: var(--muted); border: 1px solid transparent;
+      padding: 6px 12px; border-radius: 8px; font-size: 0.84rem; font-weight: 600; cursor: pointer;
+    }
+    .sub-tab.active { background: var(--surface-2); color: var(--text); border-color: var(--border-strong); }
+    .src-tag {
+      display: inline-block; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.04em;
+      padding: 2px 7px; border-radius: 5px; background: #1e293b; color: #cbd5e1;
+    }
+    footer { text-align: center; color: var(--dim); font-size: 0.8rem; margin-top: 28px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon">SF</div>
+        <div>
+          <h1>Automated Salesforce Deployment Assistant</h1>
+          <p>Pre-deployment quality gate · GitHub Repo, ZIP Upload &amp; Live Org Analysis</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <span class="status-pill"><span class="dot"></span> API Online</span>
+        <a class="ghost-link" href="/docs" target="_blank" rel="noopener">OpenAPI Docs ↗</a>
+      </div>
+    </header>
+
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-label">Total Scans</div>
+        <div class="stat-value" id="stat-total">{{ stats.total_runs }}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Average Readiness Score</div>
+        <div class="stat-value" id="stat-avg">{{ "%.1f"|format(stats.avg_score) }}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Ready Releases</div>
+        <div class="stat-value c-ready" id="stat-ready">{{ stats.ready_runs }}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Blocked Releases</div>
+        <div class="stat-value c-blocked" id="stat-blocked">{{ stats.blocked_runs }}</div>
+      </div>
+    </div>
+
+    <!-- Multi-Source Scan Panel -->
+    <section class="panel">
+      <div class="tabs" role="tablist">
+        <button class="tab-btn active" type="button" data-tab="github">GitHub Repo URL</button>
+        <button class="tab-btn" type="button" data-tab="upload">Upload ZIP</button>
+        <button class="tab-btn" type="button" data-tab="demo">Try Demo Project</button>
+      </div>
+
+      <!-- Tab 1: GitHub Repo -->
+      <div class="tab-pane active" id="pane-github">
+        <form id="github-form">
+          <div class="form-grid">
+            <div class="field">
+              <label for="gh-url">Public or Private GitHub Repository URL</label>
+              <input id="gh-url" type="url" required placeholder="https://github.com/owner/salesforce-app" />
+            </div>
+            <div class="field">
+              <label for="gh-branch">Branch (optional)</label>
+              <input id="gh-branch" type="text" placeholder="main" />
+            </div>
+            <div class="field">
+              <label for="gh-mode">Test Execution Mode</label>
+              <select id="gh-mode">
+                <option value="mock" selected>Mock Apex Tests</option>
+                <option value="offline">Offline Static Only</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-grid" style="margin-top: 12px; grid-template-columns: 2fr 1fr;">
+            <div class="field">
+              <label for="gh-token">GitHub Personal Access Token (optional — private repos only)</label>
+              <input id="gh-token" type="password" placeholder="ghp_•••••••• (never stored or logged)" autocomplete="off" />
+            </div>
+            <div class="field">
+              <button class="btn" id="gh-submit" type="submit">Scan GitHub Repo</button>
+            </div>
+          </div>
+          <div class="hint">
+            Shallow-clones with <code>git clone --depth 1</code> into an isolated temporary directory, auto-detects SFDX/Metadata folders, and deletes all temporary files immediately after scanning.
+          </div>
+        </form>
+      </div>
+
+      <!-- Tab 2: ZIP Upload -->
+      <div class="tab-pane" id="pane-upload">
+        <form id="upload-form">
+          <div class="dropzone" id="zip-dropzone">
+            <input id="zip-file" type="file" accept=".zip,application/zip" hidden />
+            <div class="dropzone-title" id="dropzone-label">Drop a Salesforce project .zip here, or click to browse</div>
+            <div class="dropzone-sub">Supports SFDX (<code>force-app/</code>), Classic (<code>src/</code>), and GitHub Download ZIP archives · Max 25 MB</div>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-top:14px;">
+            <div class="field" style="min-width:200px;max-width:240px;">
+              <select id="upload-mode">
+                <option value="mock" selected>Mock Apex Tests</option>
+                <option value="offline">Offline Static Only</option>
+              </select>
+            </div>
+            <button class="btn" id="upload-submit" type="submit">Upload &amp; Scan ZIP</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Tab 3: One-Click Demo -->
+      <div class="tab-pane" id="pane-demo">
+        <div class="demo-box">
+          <div style="max-width:680px;">
+            <div style="font-weight:700;font-size:1rem;">Bundled Demo Salesforce App (<code>sample-sf-app</code>)</div>
+            <div style="color:var(--muted);font-size:0.86rem;margin-top:4px;">
+              Run a full readiness scan in one click without connecting a GitHub repo or Salesforce org. Includes intentional deployment blockers alongside clean code so you can preview the entire dashboard experience.
+            </div>
+            <div class="demo-tags">
+              <span class="chip">SOQL in Loop</span>
+              <span class="chip">DML in Loop</span>
+              <span class="chip">Hardcoded Salesforce ID</span>
+              <span class="chip">Missing @isTest Class</span>
+              <span class="chip">Malformed XML</span>
+              <span class="chip">Missing Dependency</span>
+            </div>
+          </div>
+          <button class="btn btn-emerald" id="demo-btn" type="button">Run Demo Scan</button>
+        </div>
+      </div>
+
+      <div class="alert alert-info" id="scan-loading"><div class="spinner"></div><span id="scan-loading-text">Scanning Salesforce project...</span></div>
+      <div class="alert alert-error" id="scan-error"></div>
+    </section>
+
+    <!-- Live Interactive Scan Results -->
+    <section class="panel" id="results-section">
+      <div class="results-header">
+        <div>
+          <h2 style="margin:0;font-size:1.25rem;" id="res-title">Scan Report</h2>
+          <div class="results-meta" id="res-meta"></div>
+        </div>
+        <div class="download-group">
+          <a class="btn btn-secondary btn-sm" id="btn-dl-json" href="#" target="_blank" rel="noopener">↓ Download JSON</a>
+          <a class="btn btn-secondary btn-sm" id="btn-dl-html" href="#" target="_blank" rel="noopener">↓ Download HTML Report</a>
+          <a class="btn btn-sm" id="btn-view-html" href="#" target="_blank" rel="noopener">Open Full Report ↗</a>
+        </div>
+      </div>
+
+      <div class="score-layout">
+        <div class="gauge-card">
+          <div class="stat-label" style="margin-bottom:8px;">Deployment Readiness</div>
+          <div class="gauge-wrap">
+            <svg width="170" height="170" viewBox="0 0 170 170">
+              <circle cx="85" cy="85" r="70" fill="none" stroke="#1e293b" stroke-width="14" />
+              <circle id="gauge-arc" cx="85" cy="85" r="70" fill="none" stroke="#10b981"
+                      stroke-width="14" stroke-linecap="round"
+                      stroke-dasharray="439.82" stroke-dashoffset="439.82"
+                      transform="rotate(-90 85 85)" />
+            </svg>
+            <div class="gauge-center">
+              <div class="gauge-num" id="gauge-num">0</div>
+              <div class="gauge-sub">out of 100</div>
+            </div>
+          </div>
+          <div class="verdict-badge" id="gauge-verdict">—</div>
+        </div>
+
+        <div class="cat-grid" id="category-grid"></div>
+      </div>
+
+      <div class="blockers-box" id="blockers-box" style="display:none;">
+        <h4 id="blockers-title">Hard Blockers</h4>
+        <ul id="blockers-list"></ul>
+      </div>
+
+      <div class="sub-tabs">
+        <button class="sub-tab active" type="button" data-sub="issues">Issues (<span id="count-issues">0</span>)</button>
+        <button class="sub-tab" type="button" data-sub="tests">Apex Tests &amp; Coverage</button>
+      </div>
+
+      <!-- Sub-tab: Issues -->
+      <div id="sub-issues">
+        <div class="toolbar">
+          <div class="sev-pills">
+            <button class="pill-btn active" type="button" data-sev="ALL">All</button>
+            <button class="pill-btn" type="button" data-sev="HIGH">HIGH</button>
+            <button class="pill-btn" type="button" data-sev="MEDIUM">MEDIUM</button>
+            <button class="pill-btn" type="button" data-sev="LOW">LOW</button>
+          </div>
+          <div class="toolbar-right">
+            <select id="filter-cat">
+              <option value="ALL">All Categories</option>
+              <option value="METADATA">Metadata</option>
+              <option value="APEX">Apex</option>
+              <option value="TESTS">Tests</option>
+              <option value="API">API</option>
+            </select>
+            <input id="filter-search" type="text" placeholder="Search file, rule, or message..." />
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Severity</th>
+                <th>File</th>
+                <th>Rule</th>
+                <th>Issue &amp; Fix Suggestion</th>
+              </tr>
+            </thead>
+            <tbody id="issues-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Sub-tab: Tests & Coverage -->
+      <div id="sub-tests" style="display:none;">
+        <div id="tests-container"></div>
+      </div>
+    </section>
+
+    <!-- Scan History -->
+    <section class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+        <h2 style="margin:0;font-size:1.1rem;">Recent Scans</h2>
+        <span class="hint" style="margin:0;">Click Inspect on any run to reload its full report</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Run ID</th>
+              <th>Source</th>
+              <th>Project</th>
+              <th>Score</th>
+              <th>Verdict</th>
+              <th>Blockers</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="history-tbody">
+            {% if history %}
+              {% for item in history %}
+              <tr>
+                <td><code>{{ item.run_id }}</code></td>
+                <td><span class="src-tag">{{ item.source_type | default("local") }}</span></td>
+                <td><code>{{ item.source_label | default(item.project_path) }}</code></td>
+                <td><strong>{{ "%.1f"|format(item.readiness_score) }}</strong></td>
+                <td><span class="verdict-badge v-{{ item.verdict }}" style="margin:0;font-size:0.7rem;padding:2px 9px;">{{ item.verdict }}</span></td>
+                <td>{{ item.blocker_count }}</td>
+                <td>
+                  <button class="btn btn-secondary btn-sm inspect-btn" type="button" data-id="{{ item.run_id }}">Inspect</button>
+                  <a href="/api/scans/{{ item.run_id }}/report?format=html" target="_blank" rel="noopener" style="margin-left:8px;font-size:0.82rem;">HTML</a>
+                </td>
+              </tr>
+              {% endfor %}
+            {% else %}
+              <tr><td colspan="7" style="color:var(--muted);text-align:center;padding:22px;">No scans yet — try the <strong>Demo Project</strong> tab above to generate your first report.</td></tr>
+            {% endif %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer>
+      Automated Salesforce Deployment Assistant v2.0 · FastAPI + Python Static Analysis + Tooling API
+    </footer>
+  </div>
+
+  <script>
+    const CIRCUMFERENCE = 2 * Math.PI * 70;
+    let currentFindings = [];
+    let currentSevFilter = "ALL";
+
+    function esc(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function sevLabel(raw) {
+      const s = String(raw || "").toUpperCase();
+      if (s === "CRITICAL" || s === "HIGH") return "HIGH";
+      if (s === "WARNING" || s === "MEDIUM") return "MEDIUM";
+      return "LOW";
+    }
+
+    function scoreColor(score) {
+      if (score >= 85) return "var(--ready)";
+      if (score >= 65) return "var(--warning)";
+      return "var(--blocked)";
+    }
+
+    function setLoading(isLoading, text = "Scanning Salesforce project...") {
+      const el = document.getElementById("scan-loading");
+      document.getElementById("scan-loading-text").textContent = text;
+      el.classList.toggle("show", isLoading);
+      ["gh-submit", "upload-submit", "demo-btn"].forEach(id => {
+        const btn = document.getElementById(id);
+        if (btn) btn.disabled = isLoading;
+      });
+    }
+
+    function setError(msg) {
+      const el = document.getElementById("scan-error");
+      if (!msg) {
+        el.classList.remove("show");
+        el.textContent = "";
+        return;
+      }
+      el.textContent = msg;
+      el.classList.add("show");
+    }
+
+    // Tabs
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".tab-pane").forEach(p => p.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById("pane-" + btn.dataset.tab).classList.add("active");
+        setError("");
+      });
+    });
+
+    // Sub-tabs (Issues / Tests)
+    document.querySelectorAll(".sub-tab").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".sub-tab").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        const sub = btn.dataset.sub;
+        document.getElementById("sub-issues").style.display = sub === "issues" ? "block" : "none";
+        document.getElementById("sub-tests").style.display = sub === "tests" ? "block" : "none";
+      });
+    });
+
+    // Dropzone
+    const dropzone = document.getElementById("zip-dropzone");
+    const zipInput = document.getElementById("zip-file");
+    const dropLabel = document.getElementById("dropzone-label");
+    dropzone.addEventListener("click", () => zipInput.click());
+    dropzone.addEventListener("dragover", e => { e.preventDefault(); dropzone.classList.add("dragover"); });
+    dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
+    dropzone.addEventListener("drop", e => {
+      e.preventDefault();
+      dropzone.classList.remove("dragover");
+      if (e.dataTransfer.files.length) {
+        zipInput.files = e.dataTransfer.files;
+        updateZipLabel();
+      }
+    });
+    zipInput.addEventListener("change", updateZipLabel);
+    function updateZipLabel() {
+      const f = zipInput.files[0];
+      dropLabel.textContent = f ? `Selected: ${f.name} (${(f.size / 1024).toFixed(1)} KB)` : "Drop a Salesforce project .zip here, or click to browse";
+    }
+
+    function renderIssuesTable() {
+      const catFilter = document.getElementById("filter-cat").value;
+      const query = document.getElementById("filter-search").value.trim().toLowerCase();
+      const tbody = document.getElementById("issues-tbody");
+
+      const filtered = currentFindings.filter(f => {
+        const sLbl = f.severity_label || sevLabel(f.severity);
+        if (currentSevFilter !== "ALL" && sLbl !== currentSevFilter) return false;
+        if (catFilter !== "ALL" && f.category !== catFilter) return false;
+        if (query) {
+          const hay = `${f.file_path || ""} ${f.rule_id || ""} ${f.rule_name || ""} ${f.message || ""} ${f.remediation || ""}`.toLowerCase();
+          if (!hay.includes(query)) return false;
+        }
+        return true;
+      });
+
+      if (!filtered.length) {
+        tbody.innerHTML = `<tr><td colspan="4" style="text-align:center;color:var(--muted);padding:20px;">No matching issues found.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(f => {
+        const sLbl = f.severity_label || sevLabel(f.severity);
+        const loc = f.file_path ? `${f.file_path}${f.line ? ":" + f.line : ""}` : "—";
+        const ruleName = f.rule_name || f.rule_id;
+        return `
+          <tr>
+            <td>
+              <span class="sev-badge sev-${esc(sLbl)}">${esc(sLbl)}</span>
+              ${f.blocker ? `<div style="font-size:0.68rem;color:#fca5a5;font-weight:700;margin-top:4px;">BLOCKER</div>` : ""}
+            </td>
+            <td><code>${esc(loc)}</code><div style="font-size:0.72rem;color:var(--dim);margin-top:2px;">${esc(f.category)}</div></td>
+            <td><strong>${esc(ruleName)}</strong><div style="font-size:0.72rem;color:var(--dim);"><code>${esc(f.rule_id)}</code></div></td>
+            <td>
+              <div>${esc(f.message)}</div>
+              ${f.remediation ? `<div class="fix-text" style="margin-top:4px;"><span style="color:var(--ready);font-weight:600;">Fix:</span> ${esc(f.remediation)}</div>` : ""}
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function renderTestsPanel(tests) {
+      const box = document.getElementById("tests-container");
+      if (!tests || tests.skipped) {
+        box.innerHTML = `<div style="padding:18px;background:var(--surface-2);border:1px solid var(--border);border-radius:10px;color:var(--muted);">Apex test execution was skipped (offline mode). Run with Mock Tests or configure Salesforce OAuth credentials for live Tooling API runs.</div>`;
+        return;
+      }
+      const testRows = (tests.results || []).map(t => `
+        <tr>
+          <td><code>${esc(t.class_name)}</code></td>
+          <td><code>${esc(t.method_name)}</code></td>
+          <td style="font-weight:700;color:${t.outcome === "Pass" ? "var(--ready)" : "var(--blocked)"};">${esc(t.outcome)}</td>
+          <td>${esc(t.runtime_ms)} ms</td>
+          <td>${t.message ? `<div>${esc(t.message)}</div>` : ""}${t.stack_trace ? `<pre style="background:#0a101d;padding:7px;border-radius:6px;margin:4px 0 0;color:#fca5a5;overflow-x:auto;">${esc(t.stack_trace)}</pre>` : (!t.message ? "—" : "")}</td>
+        </tr>
+      `).join("");
+      const covRows = (tests.coverage || []).map(c => `
+        <tr>
+          <td><code>${esc(c.apex_class_or_trigger)}</code></td>
+          <td>${esc(c.lines_covered)}</td>
+          <td>${esc(c.lines_uncovered)}</td>
+          <td style="min-width:170px;">
+            <strong>${Number(c.coverage_percent).toFixed(1)}%</strong>
+            <div class="bar-bg"><div class="bar-fill" style="width:${Math.min(100, c.coverage_percent)}%;background:${c.coverage_percent >= 75 ? "var(--ready)" : "var(--blocked)"};"></div></div>
+          </td>
+        </tr>
+      `).join("");
+
+      box.innerHTML = `
+        <div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:14px;font-size:0.86rem;color:var(--muted);">
+          <span>Pass Rate: <strong style="color:var(--text);">${Number(tests.pass_rate_percent).toFixed(1)}%</strong> (${esc(tests.passed)}/${esc(tests.total_tests)})</span>
+          <span>Aggregate Coverage: <strong style="color:${tests.overall_coverage_percent >= 75 ? "var(--ready)" : "var(--blocked)"};">${Number(tests.overall_coverage_percent).toFixed(1)}%</strong> (min 75%)</span>
+          <span>Mode: <strong style="color:var(--text);">${esc(String(tests.mode || "").toUpperCase())}</strong></span>
+        </div>
+        <div class="table-wrap" style="margin-bottom:16px;">
+          <table>
+            <thead><tr><th>Test Class</th><th>Method</th><th>Outcome</th><th>Runtime</th><th>Details / Stack Trace</th></tr></thead>
+            <tbody>${testRows || `<tr><td colspan="5" style="text-align:center;color:var(--muted);">No test results.</td></tr>`}</tbody>
+          </table>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Apex Class / Trigger</th><th>Covered</th><th>Uncovered</th><th>Coverage</th></tr></thead>
+            <tbody>${covRows || `<tr><td colspan="4" style="text-align:center;color:var(--muted);">No coverage records.</td></tr>`}</tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function renderReport(report, scanId) {
+      const section = document.getElementById("results-section");
+      section.classList.add("visible");
+
+      const score = Number(report.readiness_score || 0);
+      const verdict = report.verdict || "BLOCKED";
+      const label = report.source_label || report.project_path || scanId;
+
+      document.getElementById("res-title").textContent = label;
+      document.getElementById("res-meta").innerHTML =
+        `Run ID: <code>${esc(scanId)}</code> · Source: <span class="src-tag">${esc(report.source_type || "local")}</span> · Mode: <strong>${esc(String(report.mode || "").toUpperCase())}</strong> · Duration: ${Number(report.duration_seconds || 0).toFixed(2)}s`;
+
+      document.getElementById("btn-dl-json").href = `/api/scans/${encodeURIComponent(scanId)}/report?format=json&download=true`;
+      document.getElementById("btn-dl-html").href = `/api/scans/${encodeURIComponent(scanId)}/report?format=html&download=true`;
+      document.getElementById("btn-view-html").href = `/api/scans/${encodeURIComponent(scanId)}/report?format=html`;
+
+      // Animate radial gauge
+      const arc = document.getElementById("gauge-arc");
+      const offset = CIRCUMFERENCE * (1 - Math.max(0, Math.min(100, score)) / 100);
+      arc.style.stroke = scoreColor(score);
+      arc.style.transition = "stroke-dashoffset 0.55s ease, stroke 0.3s ease";
+      arc.setAttribute("stroke-dashoffset", String(offset));
+
+      const num = document.getElementById("gauge-num");
+      num.textContent = Math.round(score);
+      num.style.color = scoreColor(score);
+
+      const badge = document.getElementById("gauge-verdict");
+      badge.className = "verdict-badge v-" + verdict;
+      badge.textContent = verdict;
+
+      // Categories
+      const prettyCat = {
+        METADATA: "Metadata Validity",
+        APEX: "Apex Code Quality",
+        TESTS: "Test Coverage",
+        API: "API / Auth Health",
+      };
+      document.getElementById("category-grid").innerHTML = (report.category_scores || []).map(cs => `
+        <div class="cat-card">
+          <div class="cat-top">
+            <span class="cat-name">${esc(prettyCat[cs.category] || cs.category)}</span>
+            <span class="cat-score" style="color:${cs.skipped ? "var(--dim)" : scoreColor(cs.score)};">${cs.skipped ? "—" : Math.round(cs.score)}</span>
+          </div>
+          <div class="bar-bg"><div class="bar-fill" style="width:${cs.skipped ? 0 : cs.score}%;background:${scoreColor(cs.score)};"></div></div>
+          <div class="cat-detail">${esc(cs.details || (cs.skipped ? "Skipped" : ""))}</div>
+        </div>
+      `).join("");
+
+      // Blockers
+      const bBox = document.getElementById("blockers-box");
+      const blockers = report.blockers || [];
+      if (blockers.length) {
+        bBox.style.display = "block";
+        document.getElementById("blockers-title").textContent = `Hard Blockers (${blockers.length}) — Deployment Blocked`;
+        document.getElementById("blockers-list").innerHTML = blockers.map(b => `<li>${esc(b)}</li>`).join("");
+      } else {
+        bBox.style.display = "none";
+      }
+
+      currentFindings = report.all_findings || [];
+      document.getElementById("count-issues").textContent = currentFindings.length;
+      renderIssuesTable();
+      renderTestsPanel(report.tests);
+
+      section.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+    async function refreshHistory() {
+      try {
+        const res = await fetch("/api/scans");
+        const items = await res.json();
+        const total = items.length;
+        const avg = total ? (items.reduce((s, i) => s + Number(i.readiness_score || 0), 0) / total).toFixed(1) : "0.0";
+        document.getElementById("stat-total").textContent = total;
+        document.getElementById("stat-avg").textContent = avg;
+        document.getElementById("stat-ready").textContent = items.filter(i => i.verdict === "READY").length;
+        document.getElementById("stat-blocked").textContent = items.filter(i => i.verdict === "BLOCKED").length;
+
+        const tbody = document.getElementById("history-tbody");
+        if (!total) return;
+        tbody.innerHTML = items.map(item => `
+          <tr>
+            <td><code>${esc(item.run_id)}</code></td>
+            <td><span class="src-tag">${esc(item.source_type || "local")}</span></td>
+            <td><code>${esc(item.source_label || item.project_path)}</code></td>
+            <td><strong>${Number(item.readiness_score || 0).toFixed(1)}</strong></td>
+            <td><span class="verdict-badge v-${esc(item.verdict)}" style="margin:0;font-size:0.7rem;padding:2px 9px;">${esc(item.verdict)}</span></td>
+            <td>${esc(item.blocker_count)}</td>
+            <td>
+              <button class="btn btn-secondary btn-sm inspect-btn" type="button" data-id="${esc(item.run_id)}">Inspect</button>
+              <a href="/api/scans/${encodeURIComponent(item.run_id)}/report?format=html" target="_blank" rel="noopener" style="margin-left:8px;font-size:0.82rem;">HTML</a>
+            </td>
+          </tr>
+        `).join("");
+        bindInspectButtons();
+      } catch (_) {}
+    }
+
+    function bindInspectButtons() {
+      document.querySelectorAll(".inspect-btn").forEach(btn => {
+        btn.addEventListener("click", async () => {
+          setError("");
+          setLoading(true, "Loading report...");
+          try {
+            const id = btn.dataset.id;
+            const res = await fetch(`/api/scans/${encodeURIComponent(id)}/report?format=json`);
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.detail || "Could not load report.");
+            renderReport(data, id);
+          } catch (err) {
+            setError(err.message);
+          } finally {
+            setLoading(false);
+          }
+        });
+      });
+    }
+
+    // Filter listeners
+    document.querySelectorAll(".pill-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".pill-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentSevFilter = btn.dataset.sev;
+        renderIssuesTable();
+      });
+    });
+    document.getElementById("filter-cat").addEventListener("change", renderIssuesTable);
+    document.getElementById("filter-search").addEventListener("input", renderIssuesTable);
+
+    // GitHub scan handler
+    document.getElementById("github-form").addEventListener("submit", async e => {
+      e.preventDefault();
+      setError("");
+      const repo_url = document.getElementById("gh-url").value.trim();
+      const branch = document.getElementById("gh-branch").value.trim() || null;
+      const github_token = document.getElementById("gh-token").value.trim() || null;
+      const mode = document.getElementById("gh-mode").value;
+      setLoading(true, "Cloning GitHub repository & analyzing Salesforce metadata...");
+      try {
+        const res = await fetch("/api/scan/github", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ repo_url, branch, github_token, mode }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "GitHub scan failed.");
+        document.getElementById("gh-token").value = "";
+        renderReport(data.report, data.scan_id);
+        await refreshHistory();
+      } catch (err) {
+        setError(err.message);
+      } finally {
+        setLoading(false);
+      }
+    });
+
+    // ZIP upload handler
+    document.getElementById("upload-form").addEventListener("submit", async e => {
+      e.preventDefault();
+      setError("");
+      const file = zipInput.files[0];
+      if (!file) {
+        setError("Please select a .zip archive before scanning.");
+        return;
+      }
+      const mode = document.getElementById("upload-mode").value;
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("mode", mode);
+      setLoading(true, "Safely extracting archive & running quality gate...");
+      try {
+        const res = await fetch("/api/scan/upload", { method: "POST", body: formData });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "ZIP upload scan failed.");
+        renderReport(data.report, data.scan_id);
+        await refreshHistory();
+      } catch (err) {
+        setError(err.message);
+      } finally {
+        setLoading(false);
+      }
+    });
+
+    // Demo scan handler
+    document.getElementById("demo-btn").addEventListener("click", async () => {
+      setError("");
+      setLoading(true, "Running demo scan on sample-sf-app...");
+      try {
+        const res = await fetch("/api/scan/demo", { method: "POST" });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Demo scan failed.");
+        renderReport(data.report, data.scan_id);
+        await refreshHistory();
+      } catch (err) {
+        setError(err.message);
+      } finally {
+        setLoading(false);
+      }
+    });
+
+    bindInspectButtons();
+  </script>
+</body>
+</html>

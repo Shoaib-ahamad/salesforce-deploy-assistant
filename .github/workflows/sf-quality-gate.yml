@@ -1,0 +1,46 @@
+name: Salesforce Deployment Quality Gate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  quality-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run unit tests
+        run: pytest -v
+
+      - name: Run quality gate on clean sample project
+        run: python -m src.cli run --path sample_project/clean --mock --format json,html,csv --out reports/clean
+
+      - name: Verify flawed sample project is blocked
+        run: |
+          set +e
+          python -m src.cli run --path sample_project/flawed --mock --format json,html,csv --out reports/flawed
+          EXIT_CODE=$?
+          if [ "$EXIT_CODE" -ne 1 ]; then
+            echo "Expected BLOCKED exit code 1, got $EXIT_CODE"
+            exit 1
+          fi
+
+      - name: Upload deployment readiness reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: salesforce-readiness-reports
+          path: reports/

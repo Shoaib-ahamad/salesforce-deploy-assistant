@@ -1,0 +1,26 @@
+# Core CLI & Data Modeling
+click>=8.1.7
+pydantic>=2.7.0
+python-dotenv>=1.0.1
+
+# Salesforce API & Metadata Parsing
+requests>=2.31.0
+xmltodict>=0.13.0
+defusedxml>=0.7.1
+
+# Reporting
+pandas>=2.2.0
+Jinja2>=3.1.3
+
+# Web Dashboard (Phase 4)
+fastapi>=0.111.0
+uvicorn[standard]>=0.30.0
+httpx>=0.27.0
+python-multipart>=0.0.9
+
+# JWT Bearer OAuth (optional; needed only if SF_AUTH_FLOW=jwt_bearer)
+PyJWT>=2.8.0
+cryptography>=42.0.0
+
+# Testing
+pytest>=8.2.0

@@ -1,0 +1,36 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+
+# Secrets & Environment
+.env
+*.key
+*.pem
+*.crt
+
+# Local Salesforce CLI org metadata (contains Org IDs!)
+.sf/
+.sfdx/
+
+# Reports & Artifacts
+reports/
+*.log
+
+# Testing & Tooling
+.pytest_cache/
+.coverage
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

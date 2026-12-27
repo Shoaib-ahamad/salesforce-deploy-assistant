@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Salesforce Deployment Readiness Report — {{ report.run_id }}</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-alt: #0b1220;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --ready: #10b981;
+      --warning: #f59e0b;
+      --blocked: #ef4444;
+      --info: #38bdf8;
+      --accent: #6366f1;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container { max-width: 1180px; margin: 0 auto; padding: 28px 20px 60px; }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 16px; border-bottom: 1px solid var(--border); padding-bottom: 20px; margin-bottom: 24px;
+    }
+    h1 { margin: 0; font-size: 1.55rem; letter-spacing: -0.02em; }
+    .subtitle { color: var(--muted); font-size: 0.9rem; margin-top: 4px; }
+    .badge {
+      display: inline-block; padding: 6px 14px; border-radius: 999px;
+      font-weight: 700; font-size: 0.85rem; letter-spacing: 0.04em;
+    }
+    .badge-READY { background: rgba(16,185,129,0.18); color: var(--ready); border: 1px solid var(--ready); }
+    .badge-WARNING { background: rgba(245,158,11,0.18); color: var(--warning); border: 1px solid var(--warning); }
+    .badge-BLOCKED { background: rgba(239,68,68,0.18); color: var(--blocked); border: 1px solid var(--blocked); }
+    .sev-CRITICAL { background: rgba(239,68,68,0.2); color: #fca5a5; padding: 2px 8px; border-radius: 6px; font-size: 0.75rem; font-weight: 700; }
+    .sev-WARNING { background: rgba(245,158,11,0.2); color: #fcd34d; padding: 2px 8px; border-radius: 6px; font-size: 0.75rem; font-weight: 700; }
+    .sev-INFO { background: rgba(56,189,248,0.2); color: #7dd3fc; padding: 2px 8px; border-radius: 6px; font-size: 0.75rem; font-weight: 700; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-bottom: 24px; }
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 12px; padding: 18px;
+    }
+    .card-label { color: var(--muted); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; }
+    .card-value { font-size: 2rem; font-weight: 800; margin-top: 6px; }
+    .score-READY { color: var(--ready); }
+    .score-WARNING { color: var(--warning); }
+    .score-BLOCKED { color: var(--blocked); }
+    section { margin-bottom: 28px; }
+    h2 { font-size: 1.15rem; margin: 0 0 12px; }
+    .bar-bg { background: var(--surface-alt); border-radius: 999px; height: 10px; overflow: hidden; margin-top: 8px; }
+    .bar-fill { height: 100%; border-radius: 999px; transition: width 0.3s ease; }
+    .blocker-box {
+      background: rgba(239,68,68,0.12); border: 1px solid var(--blocked);
+      border-radius: 10px; padding: 14px 18px; margin-bottom: 24px;
+    }
+    .blocker-box h3 { margin: 0 0 8px; color: #fca5a5; font-size: 0.95rem; }
+    .blocker-box ul { margin: 0; padding-left: 18px; }
+    .blocker-box li { font-size: 0.9rem; margin: 4px 0; }
+    .filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    .filter-btn {
+      background: var(--surface); color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 6px 12px; cursor: pointer; font-size: 0.82rem;
+    }
+    .filter-btn.active { background: var(--accent); border-color: var(--accent); }
+    table { width: 100%; border-collapse: collapse; background: var(--surface); border-radius: 10px; overflow: hidden; border: 1px solid var(--border); }
+    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); font-size: 0.88rem; vertical-align: top; }
+    th { background: var(--surface-alt); color: var(--muted); font-weight: 600; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; }
+    tr:last-child td { border-bottom: none; }
+    code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.8rem; }
+    pre {
+      background: var(--surface-alt); padding: 8px 10px; border-radius: 6px;
+      overflow-x: auto; margin: 6px 0 0; color: #fca5a5;
+    }
+    .muted { color: var(--muted); }
+    .pill-pass { color: var(--ready); font-weight: 700; }
+    .pill-fail { color: var(--blocked); font-weight: 700; }
+    footer { color: var(--muted); font-size: 0.8rem; text-align: center; margin-top: 32px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Salesforce Deployment Readiness Report</h1>
+        <div class="subtitle">
+          Run ID: <code>{{ report.run_id }}</code> ·
+          Mode: <strong>{{ report.mode.value | upper }}</strong> ·
+          Generated: {{ generated_str }} ·
+          Project: <code>{{ report.project_path }}</code>
+        </div>
+      </div>
+      <div>
+        <span class="badge badge-{{ report.verdict.value }}">{{ report.verdict.value }}</span>
+      </div>
+    </header>
+
+    <div class="grid">
+      <div class="card">
+        <div class="card-label">Readiness Score</div>
+        <div class="card-value score-{{ report.verdict.value }}">{{ "%.1f"|format(report.readiness_score) }} / 100</div>
+      </div>
+      <div class="card">
+        <div class="card-label">Findings</div>
+        <div class="card-value">{{ report.all_findings | length }}</div>
+        <div class="subtitle">
+          {{ severity_counts["CRITICAL"] }} critical ·
+          {{ severity_counts["WARNING"] }} warning ·
+          {{ severity_counts["INFO"] }} info
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-label">Apex Test Pass Rate</div>
+        <div class="card-value">
+          {% if report.tests.skipped %}—{% else %}{{ "%.1f"|format(report.tests.pass_rate_percent) }}%{% endif %}
+        </div>
+        <div class="subtitle">
+          {% if report.tests.skipped %}Skipped ({{ report.mode.value }} mode){% else %}{{ report.tests.passed }} / {{ report.tests.total_tests }} tests passed{% endif %}
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-label">Aggregate Code Coverage</div>
+        <div class="card-value">
+          {% if report.tests.skipped %}—{% else %}{{ "%.1f"|format(report.tests.overall_coverage_percent) }}%{% endif %}
+        </div>
+        <div class="subtitle">
+          {% if report.tests.skipped %}Skipped{% else %}Salesforce minimum: 75%{% endif %}
+        </div>
+      </div>
+    </div>
+
+    {% if report.blockers %}
+    <div class="blocker-box">
+      <h3>Hard Blockers ({{ report.blockers | length }}) — Deployment Must Not Proceed</h3>
+      <ul>
+        {% for b in report.blockers %}
+        <li>{{ b }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+
+    <section>
+      <h2>Category Breakdown</h2>
+      <div class="grid">
+        {% for cat in report.category_scores %}
+        <div class="card">
+          <div class="card-label">{{ cat.category.value }} {% if cat.skipped %}(Skipped){% else %}(Weight: {{ "%.0f"|format(cat.weight) }}%){% endif %}</div>
+          <div style="font-size: 1.4rem; font-weight: 700; margin-top: 4px;">
+            {% if cat.skipped %}—{% else %}{{ "%.1f"|format(cat.score) }} / 100{% endif %}
+          </div>
+          {% if not cat.skipped %}
+          <div class="bar-bg">
+            <div class="bar-fill" style="width: {{ cat.score }}%; background: {% if cat.score >= 85 %}var(--ready){% elif cat.score >= 65 %}var(--warning){% else %}var(--blocked){% endif %};"></div>
+          </div>
+          {% endif %}
+          <div class="subtitle" style="margin-top: 8px;">{{ cat.details }}</div>
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+
+    <section>
+      <h2>Findings ({{ report.all_findings | length }})</h2>
+      {% if report.all_findings %}
+      <div class="filters">
+        <button class="filter-btn active" data-sev="ALL">All ({{ report.all_findings | length }})</button>
+        <button class="filter-btn" data-sev="CRITICAL">Critical ({{ severity_counts["CRITICAL"] }})</button>
+        <button class="filter-btn" data-sev="WARNING">Warning ({{ severity_counts["WARNING"] }})</button>
+        <button class="filter-btn" data-sev="INFO">Info ({{ severity_counts["INFO"] }})</button>
+      </div>
+      <table id="findings-table">
+        <thead>
+          <tr>
+            <th>Rule</th>
+            <th>Category</th>
+            <th>Severity</th>
+            <th>Location</th>
+            <th>Message &amp; Remediation</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for f in report.all_findings %}
+          <tr data-sev="{{ f.severity.value }}">
+            <td><code>{{ f.rule_id }}</code>{% if f.blocker %}<div class="muted" style="font-size:0.72rem;color:#fca5a5;">BLOCKER</div>{% endif %}</td>
+            <td>{{ f.category.value }}</td>
+            <td><span class="sev-{{ f.severity.value }}">{{ f.severity.value }}</span></td>
+            <td><code>{{ f.file_path or "—" }}{% if f.line %}:{{ f.line }}{% endif %}</code></td>
+            <td>
+              <div>{{ f.message }}</div>
+              {% if f.remediation %}<div class="muted" style="font-size:0.8rem;margin-top:3px;">Fix: {{ f.remediation }}</div>{% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <div class="card"><span class="pill-pass">No issues found.</span> All metadata and Apex checks passed cleanly.</div>
+      {% endif %}
+    </section>
+
+    {% if not report.tests.skipped %}
+    <section>
+      <h2>Apex Test Results</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Class</th>
+            <th>Method</th>
+            <th>Outcome</th>
+            <th>Runtime</th>
+            <th>Details</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for t in report.tests.results %}
+          <tr>
+            <td><code>{{ t.class_name }}</code></td>
+            <td><code>{{ t.method_name }}</code></td>
+            <td><span class="{% if t.outcome == 'Pass' %}pill-pass{% else %}pill-fail{% endif %}">{{ t.outcome }}</span></td>
+            <td>{{ t.runtime_ms }} ms</td>
+            <td>
+              {% if t.message %}<div>{{ t.message }}</div>{% endif %}
+              {% if t.stack_trace %}<pre>{{ t.stack_trace }}</pre>{% endif %}
+              {% if not t.message and not t.stack_trace %}<span class="muted">—</span>{% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+
+    <section>
+      <h2>Apex Code Coverage</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Class / Trigger</th>
+            <th>Covered Lines</th>
+            <th>Uncovered Lines</th>
+            <th>Coverage</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for cov in report.tests.coverage %}
+          <tr>
+            <td><code>{{ cov.apex_class_or_trigger }}</code></td>
+            <td>{{ cov.lines_covered }}</td>
+            <td>{{ cov.lines_uncovered }}</td>
+            <td style="min-width: 180px;">
+              <strong>{{ "%.1f"|format(cov.coverage_percent) }}%</strong>
+              <div class="bar-bg">
+                <div class="bar-fill" style="width: {{ cov.coverage_percent }}%; background: {% if cov.coverage_percent >= 75 %}var(--ready){% else %}var(--blocked){% endif %};"></div>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+    {% endif %}
+
+    <footer>
+      Automated Salesforce Deployment Assistant · Duration: {{ "%.2f"|format(report.duration_seconds) }}s
+    </footer>
+  </div>
+
+  <script>
+    document.querySelectorAll('.filter-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        const sev = btn.dataset.sev;
+        document.querySelectorAll('#findings-table tbody tr').forEach(row => {
+          row.style.display = (sev === 'ALL' || row.dataset.sev === sev) ? '' : 'none';
+        });
+      });
+    });
+  </script>
+</body>
+</html>
