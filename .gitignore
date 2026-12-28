@@ -18,8 +18,8 @@ build/
 .sf/
 .sfdx/
 
-# Reports & Artifacts
-reports/
+# Reports & Artifacts (leading slash prevents ignoring src/reports/)
+/reports/
 *.log
 
 # Testing & Tooling

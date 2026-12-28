@@ -11,7 +11,8 @@ __pycache__/
 .env
 *.key
 *.pem
-reports/
+# Leading slash prevents ignoring src/reports/
+/reports/
 !tests/fixtures/
 README.md
 LICENSE
